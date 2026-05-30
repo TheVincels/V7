@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>V7 – Pedidos</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wheat: #f5e6c8;
+    --crust: #c8873a;
+    --dark: #2a1a0a;
+    --brown: #7a4a1e;
+    --cream: #fdf8f0;
+    --green: #3a7a4a;
+    --red: #c8403a;
+    --shadow: 0 4px 24px rgba(42,26,10,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--cream); color: var(--dark); min-height: 100vh; }
+
+  header {
+    background: var(--dark); padding: 16px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: 'Playfair Display', serif; color: var(--wheat); font-size: 1.6rem; letter-spacing: 2px; }
+  .logo span { color: var(--crust); }
+  .tab-toggle { display: flex; background: rgba(255,255,255,0.08); border-radius: 30px; padding: 4px; gap: 2px; }
+  .tab-btn {
+    border: none; background: transparent; color: rgba(245,230,200,0.6);
+    font-family: 'DM Sans', sans-serif; font-size: .78rem; font-weight: 500;
+    padding: 6px 14px; border-radius: 24px; cursor: pointer; transition: all .25s;
+  }
+  .tab-btn.active { background: var(--crust); color: #fff; }
+
+  .view { display: none; padding: 20px 16px 100px; max-width: 480px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  .hero {
+    background: linear-gradient(135deg, var(--dark) 0%, var(--brown) 100%);
+    border-radius: 20px; padding: 28px 24px; margin-bottom: 24px;
+    position: relative; overflow: hidden;
+  }
+  .hero::before { content: '🫓'; position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 4rem; opacity: .18; }
+  .hero h2 { font-family: 'Playfair Display', serif; color: var(--wheat); font-size: 1.5rem; margin-bottom: 6px; }
+  .hero p { color: rgba(245,230,200,0.7); font-size: .85rem; }
+
+  .field-label { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--brown); margin-bottom: 6px; display: block; }
+  .field-input {
+    width: 100%; border: 2px solid #e8dcc8; border-radius: 12px; padding: 12px 16px;
+    font-family: 'DM Sans', sans-serif; font-size: .95rem; color: var(--dark);
+    background: #fff; outline: none; transition: border-color .2s; margin-bottom: 16px;
+  }
+  .field-input:focus { border-color: var(--crust); }
+
+  .section-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--dark); margin-bottom: 14px; }
+
+  .product-grid { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .product-card {
+    background: #fff; border-radius: 16px; padding: 16px;
+    display: flex; align-items: center; gap: 14px;
+    box-shadow: var(--shadow); border: 2px solid transparent; transition: border-color .2s;
+  }
+  .product-card.selected { border-color: var(--crust); }
+  .product-emoji { font-size: 2.2rem; min-width: 44px; text-align: center; }
+  .product-info { flex: 1; }
+  .product-name { font-weight: 600; font-size: .95rem; }
+  .product-price-info { font-size: .75rem; color: #999; margin-top: 2px; line-height: 1.4; }
+
+  .qty-control { display: flex; align-items: center; gap: 10px; background: var(--cream); border-radius: 30px; padding: 4px 8px; }
+  .qty-btn {
+    width: 30px; height: 30px; border: none; border-radius: 50%;
+    background: var(--crust); color: #fff; font-size: 1.1rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: opacity .2s;
+  }
+  .qty-btn:active { opacity: .7; }
+  .qty-num { min-width: 24px; text-align: center; font-weight: 600; font-size: .95rem; }
+
+  .pago-options { display: flex; gap: 10px; margin-bottom: 16px; }
+  .pago-btn {
+    flex: 1; border: 2px solid #e8dcc8; border-radius: 12px; padding: 12px 8px;
+    background: #fff; font-family: 'DM Sans', sans-serif; font-size: .9rem;
+    font-weight: 500; color: #999; cursor: pointer; transition: all .2s; text-align: center;
+  }
+  .pago-btn.selected { border-color: var(--crust); color: var(--dark); background: #fff8f0; }
+  .pago-icon { font-size: 1.3rem; display: block; margin-bottom: 4px; }
+
+  .order-summary { background: var(--dark); border-radius: 20px; padding: 20px; margin-bottom: 20px; }
+  .order-summary h3 { font-family: 'Playfair Display', serif; color: var(--wheat); font-size: 1rem; margin-bottom: 12px; }
+  .summary-row { display: flex; justify-content: space-between; color: rgba(245,230,200,0.8); font-size: .88rem; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  .summary-row.total-row { border-bottom: none; margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.15); color: var(--wheat); font-weight: 700; font-size: 1rem; }
+  .summary-row .price-tag { color: var(--crust); font-weight: 600; }
+  .summary-empty { color: rgba(245,230,200,0.4); font-size: .85rem; text-align: center; padding: 8px 0; }
+
+  .btn-primary {
+    width: 100%; background: var(--crust); color: #fff; border: none;
+    border-radius: 16px; padding: 16px; font-family: 'DM Sans', sans-serif;
+    font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .15s; letter-spacing: .3px;
+  }
+  .btn-primary:hover { opacity: .9; }
+  .btn-primary:active { transform: scale(.98); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--green); color: #fff; padding: 14px 24px;
+    border-radius: 30px; font-weight: 600; font-size: .9rem;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+    z-index: 999; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── ADMIN ── */
+  .admin-hero { background: linear-gradient(135deg, #1a3a2a 0%, var(--green) 100%); border-radius: 20px; padding: 24px; margin-bottom: 24px; }
+  .admin-hero h2 { font-family: 'Playfair Display', serif; color: #fff; font-size: 1.4rem; margin-bottom: 4px; }
+  .admin-hero p { color: rgba(255,255,255,0.7); font-size: .85rem; }
+
+  .stats-row { display: flex; gap: 10px; margin-bottom: 24px; }
+  .stat-card { flex: 1; background: #fff; border-radius: 16px; padding: 14px 8px; text-align: center; box-shadow: var(--shadow); }
+  .stat-num { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: var(--crust); font-weight: 700; }
+  .stat-label { font-size: .68rem; color: #999; text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
+
+  /* ── CAMBIO MINI CALC ── */
+  .cambio-card {
+    background: #fff; border-radius: 20px; padding: 20px;
+    box-shadow: var(--shadow); margin-bottom: 24px; border: 2px solid #e8dcc8;
+  }
+  .cambio-card h3 { font-family: 'Playfair Display', serif; font-size: 1rem; margin-bottom: 14px; color: var(--dark); }
+  .cambio-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .cambio-input {
+    flex: 1; border: 2px solid #e8dcc8; border-radius: 12px; padding: 10px 14px;
+    font-family: 'DM Sans', sans-serif; font-size: 1rem; color: var(--dark);
+    background: #fff; outline: none; transition: border-color .2s;
+  }
+  .cambio-input:focus { border-color: var(--crust); }
+  .cambio-label { font-size: .8rem; color: #999; min-width: 60px; }
+  .cambio-resultado {
+    background: var(--dark); border-radius: 14px; padding: 14px 18px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cambio-resultado span { color: rgba(245,230,200,0.7); font-size: .85rem; }
+  .cambio-resultado strong { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--crust); }
+  .cambio-negativo { color: var(--red) !important; }
+
+  /* ── PEDIDOS POR CLIENTE ── */
+  .pedidos-list { display: flex; flex-direction: column; gap: 0; }
+
+  .cliente-seccion { margin-bottom: 20px; }
+  .cliente-header {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--brown); border-radius: 14px 14px 0 0;
+    padding: 12px 16px;
+  }
+  .cliente-header-name { font-weight: 700; color: #fff; font-size: .95rem; flex: 1; }
+  .cliente-header-dir { font-size: .75rem; color: rgba(255,255,255,0.7); }
+  .cliente-piezas-badge {
+    background: rgba(255,255,255,0.2); color: #fff;
+    font-size: .75rem; font-weight: 700; padding: 3px 10px; border-radius: 20px;
+  }
+
+  .pedido-card {
+    background: #fff; border-radius: 0 0 14px 14px;
+    padding: 16px; box-shadow: var(--shadow);
+    border: 2px solid #f0e4cc; border-top: none;
+    animation: fadeIn .3s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  .pedido-hora-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .pedido-hora { font-size: .75rem; background: var(--cream); color: var(--brown); padding: 4px 10px; border-radius: 20px; font-weight: 500; }
+
+  .pedido-items { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .pedido-item-tag { background: var(--wheat); color: var(--brown); font-size: .78rem; font-weight: 600; padding: 5px 14px; border-radius: 20px; }
+
+  .pedido-total-row { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #f0e8dc; }
+  .pedido-total { font-weight: 700; font-size: 1rem; color: var(--brown); }
+  .pedido-pago { font-size: .75rem; font-weight: 600; padding: 4px 12px; border-radius: 20px; }
+  .pedido-pago.efectivo { background: #e8f5e9; color: #2e7d32; }
+  .pedido-pago.transferencia { background: #e3f2fd; color: #1565c0; }
+
+  .pedido-nota { margin-top: 10px; font-size: .82rem; color: #777; font-style: italic; background: #f9f4ee; border-radius: 8px; padding: 8px 12px; }
+  .btn-del { margin-top: 12px; border: none; background: none; color: #ccc; font-size: .78rem; cursor: pointer; transition: color .2s; padding: 0; display: block; }
+  .btn-del:hover { color: var(--red); }
+
+  .empty-state { text-align: center; padding: 48px 20px; color: #bbb; }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: .9rem; }
+
+  .field-textarea {
+    width: 100%; border: 2px solid #e8dcc8; border-radius: 12px; padding: 12px 16px;
+    font-family: 'DM Sans', sans-serif; font-size: .9rem; color: var(--dark);
+    background: #fff; outline: none; resize: none; height: 70px; margin-bottom: 16px; transition: border-color .2s;
+  }
+  .field-textarea:focus { border-color: var(--crust); }
+
+  .pin-overlay { display: none; position: fixed; inset: 0; background: rgba(42,26,10,0.7); z-index: 200; align-items: center; justify-content: center; }
+  .pin-overlay.show { display: flex; }
+  .pin-box { background: #fff; border-radius: 24px; padding: 32px 28px; width: 300px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  .pin-box h3 { font-family: 'Playfair Display', serif; font-size: 1.3rem; margin-bottom: 8px; }
+  .pin-box p { font-size: .84rem; color: #999; margin-bottom: 20px; }
+  .pin-input { width: 100%; border: 2px solid #e8dcc8; border-radius: 12px; padding: 12px; font-size: 1.4rem; text-align: center; letter-spacing: 8px; outline: none; margin-bottom: 14px; font-family: 'DM Sans', sans-serif; }
+  .pin-input:focus { border-color: var(--crust); }
+  .pin-error { color: var(--red); font-size: .82rem; margin-bottom: 10px; display: none; }
+  .btn-secondary { background: none; border: none; color: #999; font-family: 'DM Sans', sans-serif; font-size: .85rem; cursor: pointer; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">V<span>7</span></div>
+  <div class="tab-toggle">
+    <button class="tab-btn active" onclick="showView('cliente')">🛒 Pedido</button>
+    <button class="tab-btn" onclick="requestAdmin()">📋 Admin</button>
+  </div>
+</header>
+
+<!-- VISTA CLIENTE -->
+<div class="view active" id="view-cliente">
+  <div class="hero">
+    <h2>Haz tu pedido 🫓</h2>
+    <p>Selecciona los productos y te lo llevamos</p>
+  </div>
+
+  <label class="field-label">Tu tienda / nombre</label>
+  <input class="field-input" id="cliente-nombre" placeholder="Ej. Tienda Doña Rosa" />
+
+  <label class="field-label">Dirección de entrega</label>
+  <input class="field-input" id="cliente-dir" placeholder="Calle, número, colonia" />
+
+  <div class="section-title">Productos</div>
+  <div class="product-grid" id="product-grid"></div>
+
+  <label class="field-label">Forma de pago</label>
+  <div class="pago-options">
+    <button class="pago-btn" id="pago-efectivo" onclick="seleccionarPago('efectivo')">
+      <span class="pago-icon">💵</span>Efectivo
+    </button>
+    <button class="pago-btn" id="pago-transferencia" onclick="seleccionarPago('transferencia')">
+      <span class="pago-icon">📲</span>Transferencia
+    </button>
+  </div>
+
+  <div class="order-summary">
+    <h3>Resumen del pedido</h3>
+    <div id="summary-rows"><div class="summary-empty">Aún no has seleccionado nada</div></div>
+  </div>
+
+  <label class="field-label">Nota (opcional)</label>
+  <textarea class="field-textarea" id="cliente-nota" placeholder="Ej. Entregar antes de las 9am..."></textarea>
+
+  <button class="btn-primary" onclick="enviarPedido()">Enviar pedido</button>
+</div>
+
+<!-- VISTA ADMIN -->
+<div class="view" id="view-admin">
+  <div class="admin-hero">
+    <h2>Panel V7 📋</h2>
+    <p>Resumen de pedidos del día</p>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num" id="stat-pedidos">0</div>
+      <div class="stat-label">Pedidos</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="stat-piezas">0</div>
+      <div class="stat-label">Piezas</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="stat-total">$0</div>
+      <div class="stat-label">Total día</div>
+    </div>
+  </div>
+
+  <!-- MINI CALCULADORA DE CAMBIO -->
+  <div class="cambio-card">
+    <h3>💰 Calculadora de cambio</h3>
+    <div class="cambio-row">
+      <span class="cambio-label">Con cuánto paga</span>
+      <input class="cambio-input" id="cambio-paga" type="number" inputmode="numeric" placeholder="$0" oninput="calcCambio()" />
+    </div>
+    <div class="cambio-row">
+      <span class="cambio-label">Total del pedido</span>
+      <input class="cambio-input" id="cambio-total" type="number" inputmode="numeric" placeholder="$0" oninput="calcCambio()" />
+    </div>
+    <div class="cambio-resultado">
+      <span>Tu cambio</span>
+      <strong id="cambio-resultado">–</strong>
+    </div>
+  </div>
+
+  <div class="section-title">Pedidos por cliente</div>
+  <div class="pedidos-list" id="pedidos-list">
+    <div class="empty-state">
+      <div class="icon">🫓</div>
+      <p>Aún no hay pedidos.<br>Espera a que tus clientes ordenen.</p>
+    </div>
+  </div>
+</div>
+
+<!-- PIN -->
+<div class="pin-overlay" id="pin-overlay">
+  <div class="pin-box">
+    <h3>Área del negocio</h3>
+    <p>Ingresa tu PIN para continuar</p>
+    <input class="pin-input" id="pin-input" type="password" maxlength="4" inputmode="numeric" oninput="checkPin()" placeholder="••••" />
+    <div class="pin-error" id="pin-error">PIN incorrecto, intenta de nuevo</div>
+    <button class="btn-secondary" onclick="closePin()">Cancelar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PIN = '2549';
+
+const PRODUCTOS = [
+  {
+    id: 'cemita',
+    emoji: '🫓',
+    nombre: 'Cemita',
+    precio: (qty) => qty >= 6 ? 8 : 9,
+    precioLabel: '1–5 pzas: $9 c/u · 6+ pzas: $8 c/u'
+  },
+  {
+    id: 'roles',
+    emoji: '🌀',
+    nombre: 'Roles de canela',
+    precio: () => 10,
+    precioLabel: '$10 c/u (precio fijo)'
+  }
+];
+
+let cantidades = {};
+let pagoSeleccionado = null;
+let pedidos = JSON.parse(localStorage.getItem('pedidos_v7') || '[]');
+
+function calcularTotal() {
+  return PRODUCTOS.reduce((sum, p) => {
+    const q = cantidades[p.id] || 0;
+    return sum + (q > 0 ? p.precio(q) * q : 0);
+  }, 0);
+}
+
+function renderProductos() {
+  const grid = document.getElementById('product-grid');
+  grid.innerHTML = PRODUCTOS.map(p => `
+    <div class="product-card ${(cantidades[p.id]||0)>0?'selected':''}" id="card-${p.id}">
+      <div class="product-emoji">${p.emoji}</div>
+      <div class="product-info">
+        <div class="product-name">${p.nombre}</div>
+        <div class="product-price-info">${p.precioLabel}</div>
+      </div>
+      <div class="qty-control">
+        <button class="qty-btn" onclick="cambiarQty('${p.id}',-1)">−</button>
+        <div class="qty-num" id="qty-${p.id}">${cantidades[p.id]||0}</div>
+        <button class="qty-btn" onclick="cambiarQty('${p.id}',1)">+</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function cambiarQty(id, delta) {
+  cantidades[id] = Math.max(0, (cantidades[id]||0) + delta);
+  document.getElementById('qty-'+id).textContent = cantidades[id];
+  document.getElementById('card-'+id).classList.toggle('selected', cantidades[id]>0);
+  updateSummary();
+}
+
+function seleccionarPago(tipo) {
+  pagoSeleccionado = tipo;
+  document.getElementById('pago-efectivo').classList.toggle('selected', tipo==='efectivo');
+  document.getElementById('pago-transferencia').classList.toggle('selected', tipo==='transferencia');
+}
+
+function updateSummary() {
+  const rows = document.getElementById('summary-rows');
+  const items = PRODUCTOS.filter(p => (cantidades[p.id]||0) > 0);
+  if (!items.length) {
+    rows.innerHTML = '<div class="summary-empty">Aún no has seleccionado nada</div>';
+    return;
+  }
+  const total = calcularTotal();
+  rows.innerHTML = items.map(p => {
+    const q = cantidades[p.id];
+    const pu = p.precio(q);
+    return `<div class="summary-row">
+      <span>${p.emoji} ${p.nombre} ×${q} <small style="opacity:.6">($${pu} c/u)</small></span>
+      <span class="price-tag">$${pu * q}</span>
+    </div>`;
+  }).join('') + `
+    <div class="summary-row total-row">
+      <span>Total</span>
+      <span class="price-tag">$${total}</span>
+    </div>`;
+}
+
+function enviarPedido() {
+  const nombre = document.getElementById('cliente-nombre').value.trim();
+  const dir = document.getElementById('cliente-dir').value.trim();
+  const nota = document.getElementById('cliente-nota').value.trim();
+  const items = PRODUCTOS.filter(p => (cantidades[p.id]||0) > 0).map(p => {
+    const q = cantidades[p.id];
+    const pu = p.precio(q);
+    return { id: p.id, nombre: p.nombre, emoji: p.emoji, cantidad: q, precioUnit: pu, subtotal: pu * q };
+  });
+
+  if (!nombre) { alert('Por favor escribe el nombre de tu tienda'); return; }
+  if (!dir) { alert('Por favor escribe tu dirección'); return; }
+  if (!items.length) { alert('Selecciona al menos un producto'); return; }
+  if (!pagoSeleccionado) { alert('Por favor elige una forma de pago'); return; }
+
+  const total = items.reduce((s, i) => s + i.subtotal, 0);
+  const pedido = {
+    id: Date.now(),
+    cliente: nombre,
+    direccion: dir,
+    nota,
+    items,
+    total,
+    pago: pagoSeleccionado,
+    hora: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+    fecha: new Date().toLocaleDateString('es-MX')
+  };
+
+  pedidos.push(pedido);
+  localStorage.setItem('pedidos_v7', JSON.stringify(pedidos));
+
+  cantidades = {};
+  pagoSeleccionado = null;
+  document.getElementById('cliente-nombre').value = '';
+  document.getElementById('cliente-dir').value = '';
+  document.getElementById('cliente-nota').value = '';
+  document.getElementById('pago-efectivo').classList.remove('selected');
+  document.getElementById('pago-transferencia').classList.remove('selected');
+  renderProductos();
+  updateSummary();
+  showToast('✅ ¡Pedido enviado con éxito!');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── CALCULADORA DE CAMBIO ──
+function calcCambio() {
+  const paga = parseFloat(document.getElementById('cambio-paga').value) || 0;
+  const total = parseFloat(document.getElementById('cambio-total').value) || 0;
+  const res = document.getElementById('cambio-resultado');
+  if (!paga && !total) { res.textContent = '–'; res.classList.remove('cambio-negativo'); return; }
+  const cambio = paga - total;
+  if (cambio < 0) {
+    res.textContent = '-$' + Math.abs(cambio).toFixed(2);
+    res.classList.add('cambio-negativo');
+  } else {
+    res.textContent = '$' + cambio.toFixed(2);
+    res.classList.remove('cambio-negativo');
+  }
+}
+
+// ── ADMIN ──
+function renderAdmin() {
+  const list = document.getElementById('pedidos-list');
+  if (!pedidos.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">🫓</div><p>Aún no hay pedidos.</p></div>`;
+    document.getElementById('stat-pedidos').textContent = 0;
+    document.getElementById('stat-piezas').textContent = 0;
+    document.getElementById('stat-total').textContent = '$0';
+    return;
+  }
+
+  const totalPiezas = pedidos.reduce((a,p) => a + p.items.reduce((b,i) => b+i.cantidad, 0), 0);
+  const totalDia = pedidos.reduce((a,p) => a + p.total, 0);
+  document.getElementById('stat-pedidos').textContent = pedidos.length;
+  document.getElementById('stat-piezas').textContent = totalPiezas;
+  document.getElementById('stat-total').textContent = '$' + totalDia;
+
+  // Agrupar por cliente
+  const porCliente = {};
+  [...pedidos].reverse().forEach(p => {
+    if (!porCliente[p.cliente]) porCliente[p.cliente] = [];
+    porCliente[p.cliente].push(p);
+  });
+
+  list.innerHTML = Object.entries(porCliente).map(([cliente, peds]) => {
+    const totalPiezasCliente = peds.reduce((a,p) => a + p.items.reduce((b,i) => b+i.cantidad, 0), 0);
+    const primerPed = peds[0];
+
+    const pedidosHTML = peds.map(p => `
+      <div style="padding: 14px 16px; border-bottom: 1px solid #f0e4cc;">
+        <div class="pedido-hora-row">
+          <span style="font-size:.78rem;color:#bbb;">Pedido #${p.id.toString().slice(-4)}</span>
+          <div class="pedido-hora">${p.hora}</div>
+        </div>
+        <div class="pedido-items">
+          ${p.items.map(i=>`<span class="pedido-item-tag">${i.emoji} ${i.nombre} ×${i.cantidad} · $${i.precioUnit}c/u</span>`).join('')}
+        </div>
+        <div class="pedido-total-row">
+          <div class="pedido-total">Total: $${p.total}</div>
+          <div class="pedido-pago ${p.pago}">${p.pago === 'efectivo' ? '💵 Efectivo' : '📲 Transferencia'}</div>
+        </div>
+        ${p.nota ? `<div class="pedido-nota">📝 ${p.nota}</div>` : ''}
+        <button class="btn-del" onclick="eliminarPedido(${p.id})">✕ Marcar como entregado</button>
+      </div>
+    `).join('');
+
+    return `
+      <div class="cliente-seccion">
+        <div class="cliente-header">
+          <div>
+            <div class="cliente-header-name">🏪 ${cliente}</div>
+            <div class="cliente-header-dir">📍 ${primerPed.direccion}</div>
+          </div>
+          <div class="cliente-piezas-badge">${totalPiezasCliente} pzas</div>
+        </div>
+        <div class="pedido-card" style="padding:0; border-radius: 0 0 14px 14px; overflow:hidden;">
+          ${pedidosHTML}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function eliminarPedido(id) {
+  pedidos = pedidos.filter(p => p.id !== id);
+  localStorage.setItem('pedidos_v7', JSON.stringify(pedidos));
+  renderAdmin();
+}
+
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.tab-btn')[v==='cliente'?0:1].classList.add('active');
+  if (v === 'admin') renderAdmin();
+}
+
+function requestAdmin() {
+  document.getElementById('pin-overlay').classList.add('show');
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-error').style.display = 'none';
+  setTimeout(() => document.getElementById('pin-input').focus(), 100);
+}
+function closePin() { document.getElementById('pin-overlay').classList.remove('show'); }
+function checkPin() {
+  const val = document.getElementById('pin-input').value;
+  if (val.length === 4) {
+    if (val === PIN) { closePin(); showView('admin'); }
+    else { document.getElementById('pin-error').style.display = 'block'; document.getElementById('pin-input').value = ''; }
+  }
+}
+
+renderProductos();
+</script>
+</body>
+</html>
